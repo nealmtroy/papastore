@@ -1,0 +1,12 @@
+.env*
+!.env.example
+/node_modules/
+/.next/
+/out/
+/.vercel/
+/next-env.d.ts
+/.agents/
+/.claude/
+/skills-lock.json
+*.tsbuildinfo
+*.log
