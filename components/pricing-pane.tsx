@@ -23,8 +23,8 @@ export function PricingPane() {
     </header>
     <GamePicker selected={game?.slug ?? ""} onSelect={setGame} toolbar />
     <fieldset className="panel poster-layout-controls">
-      <legend className="sr-only">Layout poster</legend>
-      <h2>Layout poster</h2>
+      <legend className="sr-only">Template poster</legend>
+      <h2>Template poster</h2>
       <div className="poster-layout-options">
         {priceLayouts.map((item) => <label key={item.id} className="poster-layout-option">
           <input type="radio" name="price-layout" value={item.id} checked={layout === item.id}

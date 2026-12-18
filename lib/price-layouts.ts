@@ -5,10 +5,15 @@ export const priceLayouts = [
   { id: "arena-single", name: "Arena 1 Kolom", width: 1024, height: 1536, description: "Nominal dan harga besar" },
   { id: "arena-grid", name: "Arena 2 Kolom", width: 1024, height: 1536, description: "Dua nominal per baris" },
   { id: "arena-sections", name: "Arena Kategori", width: 1024, height: 1536, description: "Panel padat per jenis nominal" },
+  { id: "editorial", name: "Editorial", width: 1080, height: 1350, description: "Katalog krem bergaya cetak" },
+  { id: "neon-grid", name: "Neon Grid", width: 1080, height: 1350, description: "Kartu harga ungu dan lime" },
+  { id: "story-blue", name: "Blue Story", width: 1080, height: 1920, description: "Poster biru 9:16 untuk Story" },
 ] as const;
 
 export type PriceLayout = (typeof priceLayouts)[number]["id"];
-export type ArenaLayout = Exclude<PriceLayout, "classic">;
+export type ArenaLayout = keyof typeof arenaLayout;
+export type CatalogLayout = keyof typeof catalogLayout;
+type GroupedLayout = Exclude<PriceLayout, "classic">;
 type Group = "points" | "silver" | "diamonds" | "nominal" | "passes";
 export type PriceRow = { name: string; amount: number };
 export type PriceSection = { group: Group; rows: PriceRow[] };
@@ -24,7 +29,14 @@ export const arenaLayout = {
 } as const;
 
 export const arenaTable = { top: 483, bottom: 1227, header: 52, padding: 16, gap: 14 } as const;
+export const catalogLayout = {
+  editorial: { columns: 1, top: 375, bottom: 1213, header: 49, padding: 0, gap: 20, rowHeight: 48 },
+  "neon-grid": { columns: 2, top: 389, bottom: 1213, header: 49, padding: 0, gap: 24, rowHeight: 87 },
+  "story-blue": { columns: 1, top: 652, bottom: 1713, header: 53, padding: 0, gap: 23, rowHeight: 62 },
+} as const;
+
 const groupOrder = Object.keys(groupTitles) as Group[];
+const catalogGroupOrder: Group[] = ["passes", "points", "silver", "diamonds", "nominal"];
 
 export function gameArt(slug: string) {
   if (["mobile-legends", "mobile-legends-bang-bang", "mlbb"].includes(slug)) return "mobile-legends";
@@ -53,9 +65,17 @@ function groupFor(name: string): Group {
   return "nominal";
 }
 
-export function arenaSectionHeight(layout: ArenaLayout, count: number) {
-  const { columns, rowHeight } = arenaLayout[layout];
-  return arenaTable.header + arenaTable.padding + Math.ceil(count / columns) * rowHeight;
+export function isArenaLayout(layout: PriceLayout): layout is ArenaLayout {
+  return Object.hasOwn(arenaLayout, layout);
+}
+
+export function priceTable(layout: GroupedLayout) {
+  return isArenaLayout(layout) ? { ...arenaTable, ...arenaLayout[layout] } : catalogLayout[layout];
+}
+
+export function priceSectionHeight(layout: GroupedLayout, count: number) {
+  const { columns, rowHeight, header, padding } = priceTable(layout);
+  return header + padding + Math.ceil(count / columns) * rowHeight;
 }
 
 export function buildPricePages(rows: PriceRow[], layout: PriceLayout): PriceSection[][] {
@@ -68,17 +88,18 @@ export function buildPricePages(rows: PriceRow[], layout: PriceLayout): PriceSec
     else grouped.set(group, [row]);
   }
 
-  const budget = arenaTable.bottom - arenaTable.top;
-  const { columns, rowHeight } = arenaLayout[layout];
-  const overhead = arenaTable.header + arenaTable.padding;
+  const table = priceTable(layout);
+  const { columns, rowHeight } = table;
+  const budget = table.bottom - table.top;
+  const overhead = table.header + table.padding;
   const pages: PriceSection[][] = [];
   let sections: PriceSection[] = [];
   let used = 0;
 
-  for (const group of groupOrder) {
+  for (const group of isArenaLayout(layout) ? groupOrder : catalogGroupOrder) {
     const items = grouped.get(group) ?? [];
     for (let offset = 0; offset < items.length;) {
-      const gap = sections.length ? arenaTable.gap : 0;
+      const gap = sections.length ? table.gap : 0;
       const capacity = Math.floor((budget - used - gap - overhead) / rowHeight) * columns;
       if (capacity <= 0) {
         pages.push(sections);
@@ -88,7 +109,7 @@ export function buildPricePages(rows: PriceRow[], layout: PriceLayout): PriceSec
       }
       const part = items.slice(offset, offset + capacity);
       sections.push({ group, rows: part });
-      used += gap + arenaSectionHeight(layout, part.length);
+      used += gap + priceSectionHeight(layout, part.length);
       offset += part.length;
     }
   }

@@ -214,8 +214,8 @@ function ReceiptEditor({ order, refreshing, refresh, close }: {
     event.preventDefault();
     try {
       setError("");
-      if (!price.trim()) throw new Error("Isi total yang dibayar pelanggan.");
-      setPoster({ source: order, pages: [{ kind: "receipt", receipt: getReceiptData(order, Number(price)) }] });
+      const total = price.trim() ? Number(price) : null;
+      setPoster({ source: order, pages: [{ kind: "receipt", receipt: getReceiptData(order, total) }] });
     } catch (error) { setError(errorMessage(error)); }
   }
 
@@ -238,8 +238,8 @@ function ReceiptEditor({ order, refreshing, refresh, close }: {
       </dl>
       {awaitingQris && order.qris && <QrisPayment key={order.qris.expiresAt} payment={order.qris} amount={order.modal} />}
       {order.status === "SUCCESS" ? <form className="stack receipt-form" onSubmit={submit}>
-        <label>Total dibayar pelanggan<span className="receipt-price-input">
-          <span aria-hidden="true">Rp</span><input type="number" inputMode="numeric" value={price} min="0" max="999999999999" step="1" required
+        <label>Total dibayar pelanggan (opsional)<span className="receipt-price-input">
+          <span aria-hidden="true">Rp</span><input type="number" inputMode="numeric" value={price} min="0" max="999999999999" step="1"
             placeholder="Contoh 25000" onChange={(event) => { setPrice(event.target.value); setPoster(null); setError(""); }} />
         </span></label>
         <div className="inline-actions">
@@ -259,7 +259,7 @@ function ReceiptEditor({ order, refreshing, refresh, close }: {
           <h2>Preview receipt</h2>
           <div className="receipt-preview-surface">
             <div className="receipt-preview-icon" aria-hidden="true"><span className="nav-icon icon-orders" /></div>
-            <p className="muted">Isi total dibayar pelanggan untuk membuat receipt.</p>
+            <p className="muted">Klik Buat receipt untuk melihat hasilnya.</p>
           </div>
         </section>}
     </div>}

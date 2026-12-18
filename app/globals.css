@@ -5,6 +5,13 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("/instrument-serif-latin.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
 :root {
   color-scheme: dark;
   font-family: Geist, "Segoe UI", sans-serif;
@@ -621,6 +628,12 @@ button:active:not(:disabled), .download-link:active { background: #393c43; }
 .miniature-arena-grid { grid-template-columns: 1fr 1fr; }
 .miniature-arena-sections i:nth-child(odd) { height: 5px; background: #ce532a; }
 .miniature-arena-sections i:nth-child(even) { margin-top: -2px; margin-bottom: 2px; }
+.miniature-editorial { border-color: #c7ad85; background: linear-gradient(#944c36 0 15%, #f3e7c9 15%); }
+.miniature-editorial i { height: 2px; background: #976449; margin-block: 1px; }
+.miniature-neon-grid { grid-template-columns: 1fr 1fr; border-color: #9d82e0; background: linear-gradient(#bca9ff 0 22%, #21163e 22%); }
+.miniature-neon-grid i { height: 7px; border-bottom: 2px solid #d9ff74; background: #63499a; }
+.miniature-story-blue { border-color: #6d9ff6; background: linear-gradient(#2457ce 0 26%, #132a5c 26%); }
+.miniature-story-blue i { background: linear-gradient(90deg, #edf4fc 66%, #a6f5dd 66%); }
 @media (max-width: 1080px) {
   .poster-layout-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

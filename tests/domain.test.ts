@@ -39,3 +39,12 @@ test("receipt parsial memakai jumlah asli dan hanya total pelanggan", () => {
   assert.throws(() => getReceiptData({ ...order, status: "PROCESSING" }, 25000));
   assert.throws(() => getReceiptData({ ...order, delivered: null }, 25000));
 });
+
+test("receipt menerima total kosong dan Rp0, serta menolak total yang tidak valid", () => {
+  const receipt = getReceiptData(order);
+  assert.equal(receipt.retailTotal, null);
+  assert.equal(Object.hasOwn(receipt, "modal"), false);
+  assert.equal(getReceiptData(order, 0).retailTotal, 0);
+  assert.throws(() => getReceiptData(order, -1));
+  assert.throws(() => getReceiptData(order, 12.5));
+});

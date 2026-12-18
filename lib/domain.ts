@@ -42,9 +42,9 @@ export function quoteTotal(unitPrice: string, quantity: number) {
   return String(minor / 100n) + "." + String(minor % 100n).padStart(2, "0");
 }
 
-export function getReceiptData(order: Order, retailTotal: number) {
+export function getReceiptData(order: Order, retailTotal: number | null = null) {
   if (order.status !== "SUCCESS") throw new Error("Receipt tersedia setelah order sukses.");
-  if (!Number.isSafeInteger(retailTotal) || retailTotal < 0 || retailTotal > 999_999_999_999) {
+  if (retailTotal !== null && (!Number.isSafeInteger(retailTotal) || retailTotal < 0 || retailTotal > 999_999_999_999)) {
     throw new Error("Isi total pelanggan dalam rupiah.");
   }
   if (order.partial && (order.delivered === null || order.failed === null)) {
