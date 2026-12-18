@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { errorMessage, studioRequest } from "@/lib/client";
 import { formatRp, formatWib, getReceiptData } from "@/lib/domain";
-import type { Intent, Order, Page } from "@/lib/models";
+import type { Intent, Order, OrderHistoryPage } from "@/lib/models";
+import { matchesOrderFilter, orderFilters, type OrderFilter } from "@/lib/order-history";
 import type { ReceiptPage } from "@/lib/posters";
+import { receiptLayouts, type ReceiptLayout } from "@/lib/receipt-layouts";
 import { isOrderIdentifier, ordersPath, receiptPath } from "@/lib/studio-routes";
 import { intentMessage, StatusBadge } from "./order-status";
 import { PosterPreview } from "./poster-preview";
@@ -16,13 +18,14 @@ export function OrdersPane() {
   const identifier = useSearchParams().get("invoice") ?? "";
   const router = useRouter();
   const refreshWallet = useWalletRefresh();
-  const [orders, setOrders] = useState<Page<Order> | null>(null);
+  const [orders, setOrders] = useState<OrderHistoryPage | null>(null);
   const [pending, setPending] = useState<Intent[]>([]);
   const [opened, setOpened] = useState<{ identifier: string; order?: Order; error?: string } | null>(null);
   const [lookup, setLookup] = useState(identifier);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [detailReload, setDetailReload] = useState(0);
-  const [page, setPage] = useState(1);
+  const [filter, setFilter] = useState<OrderFilter>("all");
+  const [pageOffsets, setPageOffsets] = useState([0]);
   const [reload, setReload] = useState(0);
   const [listError, setListError] = useState("");
   const [error, setError] = useState("");
@@ -31,6 +34,10 @@ export function OrdersPane() {
   const receiptPanel = useRef<HTMLDivElement>(null);
   const activeDetail = opened?.identifier === identifier ? opened : null;
   const selected = activeDetail?.order;
+  const page = pageOffsets.length;
+  const cursor = pageOffsets[page - 1];
+  const visibleOrders = orders?.items.map((item) => selected?.invoice === item.invoice ? selected : item)
+    .filter((order) => matchesOrderFilter(order, filter));
   const status = busy || (loadingDetail ? "Memuat detail…" : "");
   const message = error || activeDetail?.error;
   const checkQris = selected?.paymentMethod === "QRIS" &&
@@ -81,12 +88,29 @@ export function OrdersPane() {
   useEffect(() => {
     const abort = new AbortController();
     function showError(error: unknown) { if (!abort.signal.aborted) setListError(errorMessage(error)); }
-    studioRequest<Page<Order>>("orders?page=" + page, { signal: abort.signal })
+    const query = new URLSearchParams({ page: String(page), filter, cursor: String(cursor) });
+    studioRequest<OrderHistoryPage>("orders?" + query, { signal: abort.signal })
       .then((orders) => { if (!abort.signal.aborted) setOrders(orders); }).catch(showError);
-    studioRequest<Intent[]>("pending", { signal: abort.signal })
-      .then((pending) => { if (!abort.signal.aborted) setPending(pending); }).catch(showError);
+    if (filter === "all") {
+      studioRequest<Intent[]>("pending", { signal: abort.signal })
+        .then((pending) => { if (!abort.signal.aborted) setPending(pending); }).catch(showError);
+    }
     return () => abort.abort();
-  }, [page, reload]);
+  }, [page, cursor, filter, reload]);
+
+  function changeFilter(next: OrderFilter) {
+    if (next === filter) return;
+    setOrders(null);
+    setListError("");
+    setPageOffsets([0]);
+    setFilter(next);
+  }
+
+  function changePage(offsets: number[]) {
+    setOrders(null);
+    setListError("");
+    setPageOffsets(offsets);
+  }
 
   function loadAgain() {
     setListError("");
@@ -137,7 +161,7 @@ export function OrdersPane() {
 
   return <div className="ledger-page">
     <header className="ledger-title">
-      <h1>Riwayat & Receipt</h1>
+      <h1>Riwayat Order</h1>
       <p className="muted">Cek transaksi, cari invoice, dan unduh bukti top-up.</p>
     </header>
     {selected && <div ref={receiptPanel} className="ledger-selected">
@@ -156,11 +180,15 @@ export function OrdersPane() {
         </form>
         <button className="quiet" onClick={loadAgain}>Muat ulang</button>
       </div>
+      <div className="ledger-filters" role="group" aria-label="Filter status order">
+        {orderFilters.map(({ id, label }) => <button key={id} type="button" aria-pressed={filter === id}
+          onClick={() => changeFilter(id)}>{label}</button>)}
+      </div>
       {status && <p className="muted pane-message" role="status">{status}</p>}
       {message && <p className="feedback warning pane-message" role="status">{message}</p>}
       {listError && <p className="feedback error pane-message" role="alert">{listError}</p>}
       {!orders && !listError && <p className="muted pane-message" role="status">Memuat riwayat…</p>}
-      {pending.map((intent) => <article className="pending-order stack" key={intent.id}>
+      {filter === "all" && pending.map((intent) => <article className="pending-order stack" key={intent.id}>
         <div><strong>{intent.data.game}</strong><small>{intent.data.variant} · {intent.data.target}</small></div>
         <span className="badge wait">{intent.state === "sending" ? "Sedang dikirim" : "Perlu dicek"}</span>
         <span className="mono">{intent.id}</span>
@@ -170,10 +198,10 @@ export function OrdersPane() {
         </div>
       </article>)}
       <div className="history-items">
-        {Boolean(orders?.items.length) && <div className="ledger-row ledger-labels" aria-hidden="true">
+        {Boolean(visibleOrders?.length) && <div className="ledger-row ledger-labels" aria-hidden="true">
           <span>Game dan nominal</span><span>Invoice</span><span>Waktu transaksi</span><span>Status</span>
         </div>}
-        {orders?.items.map((item) => selected?.invoice === item.invoice ? selected : item).map((order) => <button type="button" disabled={Boolean(status)} className="history-order" key={order.invoice}
+        {visibleOrders?.map((order) => <button type="button" disabled={Boolean(status)} className="history-order" key={order.invoice}
           aria-pressed={selected?.invoice === order.invoice} onClick={() => detail(order.invoice)}>
           <span className="ledger-game">
             <span className="ledger-game-mark" aria-hidden="true"><span className="nav-icon icon-orders" /></span>
@@ -183,12 +211,14 @@ export function OrdersPane() {
           <span className="ledger-time">{formatWib(order.completedAt ?? order.paidAt ?? order.createdAt)}</span>
           <StatusBadge order={order} />
         </button>)}
-        {orders?.items.length === 0 && <p className="muted">Belum ada transaksi top-up.</p>}
+        {visibleOrders?.length === 0 && <p className="muted" role="status">{filter === "all"
+          ? "Belum ada transaksi top-up."
+          : orders?.hasMore || page > 1 ? "Tidak ada order dengan status ini di halaman ini." : "Tidak ada order dengan status ini."}</p>}
       </div>
       {orders && (page > 1 || orders.hasMore) && <div className="pagination">
-        <button disabled={page === 1} onClick={() => { setOrders(null); setPage(page - 1); }}>Sebelumnya</button>
+        <button disabled={page === 1} onClick={() => changePage(pageOffsets.slice(0, -1))}>Sebelumnya</button>
         <span>Halaman {page}</span>
-        <button disabled={!orders.hasMore} onClick={() => { setOrders(null); setPage(page + 1); }}>Berikutnya</button>
+        <button disabled={!orders.hasMore} onClick={() => changePage([...pageOffsets, orders.nextCursor ?? 0])}>Berikutnya</button>
       </div>}
     </section>
   </div>;
@@ -198,24 +228,26 @@ function ReceiptEditor({ order, refreshing, refresh, close }: {
   order: Order; refreshing: boolean; refresh: () => void; close: () => void;
 }) {
   const [price, setPrice] = useState("");
+  const [layout, setLayout] = useState<ReceiptLayout>("gold");
   const [error, setError] = useState("");
-  const [poster, setPoster] = useState<{ source: Order; pages: ReceiptPage[] } | null>(null);
+  const [poster, setPoster] = useState<{ source: Order; data: ReceiptPage["receipt"] } | null>(null);
   const preview = useRef<HTMLDivElement>(null);
-  const pages = poster?.source === order ? poster.pages : null;
+  const pages = useMemo<ReceiptPage[] | null>(() => poster?.source === order
+    ? [{ kind: "receipt", layout, receipt: poster.data }] : null, [layout, order, poster]);
   const awaitingQris = order.status === "UNPAID" && order.paymentMethod === "QRIS";
 
   useEffect(() => {
-    if (pages && window.matchMedia("(max-width: 730px)").matches) {
+    if (poster && window.matchMedia("(max-width: 730px)").matches) {
       preview.current?.scrollIntoView({ block: "start" });
     }
-  }, [pages]);
+  }, [poster]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     try {
       setError("");
       const total = price.trim() ? Number(price) : null;
-      setPoster({ source: order, pages: [{ kind: "receipt", receipt: getReceiptData(order, total) }] });
+      setPoster({ source: order, data: getReceiptData(order, total) });
     } catch (error) { setError(errorMessage(error)); }
   }
 
@@ -238,6 +270,17 @@ function ReceiptEditor({ order, refreshing, refresh, close }: {
       </dl>
       {awaitingQris && order.qris && <QrisPayment key={order.qris.expiresAt} payment={order.qris} amount={order.modal} />}
       {order.status === "SUCCESS" ? <form className="stack receipt-form" onSubmit={submit}>
+        <fieldset className="receipt-templates">
+          <legend>Template receipt</legend>
+          <div className="receipt-template-options">
+            {receiptLayouts.map(({ id, name }) => <label className={"receipt-template-option receipt-template-" + id} key={id}>
+              <input className="sr-only" type="radio" name="receipt-template" value={id} checked={layout === id}
+                onChange={() => setLayout(id)} />
+              <span className="receipt-template-swatch" aria-hidden="true" />
+              <span>{name}</span>
+            </label>)}
+          </div>
+        </fieldset>
         <label>Total dibayar pelanggan (opsional)<span className="receipt-price-input">
           <span aria-hidden="true">Rp</span><input type="number" inputMode="numeric" value={price} min="0" max="999999999999" step="1"
             placeholder="Contoh 25000" onChange={(event) => { setPrice(event.target.value); setPoster(null); setError(""); }} />
@@ -254,7 +297,7 @@ function ReceiptEditor({ order, refreshing, refresh, close }: {
       {error && <p className="feedback error pane-message" role="alert">{error}</p>}
     </section>
     {order.status === "SUCCESS" && <div className="receipt-preview-column" ref={preview}>
-      {pages ? <PosterPreview pages={pages} fileName={"PapaStore-" + order.invoice} /> :
+      {pages ? <PosterPreview pages={pages} fileName={"PapaStore-" + order.invoice + (layout === "gold" ? "" : "-" + layout)} /> :
         <section className="panel receipt-preview-placeholder" aria-label="Preview receipt">
           <h2>Preview receipt</h2>
           <div className="receipt-preview-surface">

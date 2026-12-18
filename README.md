@@ -30,7 +30,7 @@ Demo berisi katalog dan saldo simulasi. Aturan harga dan order demo tersimpan se
 4. Jalankan `npm run db:migrate` dari folder proyek dengan `PAPASTORE_DEMO=0` untuk membuat tabel di Supabase. Impor repo pribadi ke Vercel dengan preset Next.js. Untuk **Production**, isi `DATABASE_URL`, `PAPASTORE_USERNAME`, `PAPASTORE_PASSWORD_HASH`, `PAPASTORE_SESSION_SECRET`, dan `WARUNG24JAM_API_KEY`. Untuk **Preview**, atur `PAPASTORE_DEMO=1` agar demo berjalan tanpa kredensial produksi. Pakai database terpisah jika demo membutuhkan penyimpanan.
 5. Buka URL produksi dan cek login, katalog, saldo, dan riwayat. Bila deploy ulang dengan API key yang mewakili akun Warung24jam berbeda, gunakan database terpisah agar referensi order lama tetap terikat ke akun awal.
 
-App menghitung harga jual untuk poster. Harga modal checkout tetap berasal dari API, termasuk guard `quoted_unit_price`. Untuk order yang timeout, buka **Riwayat & Receipt → Cek status**. Jika belum ditemukan, **Kirim ulang referensi ini** melakukan lookup dan mengirim ulang payload dengan kunci idempotensi yang sama.
+App menghitung harga jual untuk poster. Harga modal checkout tetap berasal dari API, termasuk guard `quoted_unit_price`. Untuk order yang timeout, buka **Riwayat Order → Cek status**. Jika belum ditemukan, **Kirim ulang referensi ini** melakukan lookup dan mengirim ulang payload dengan kunci idempotensi yang sama.
 
 Login tetap dikelola PapaStore. Server mengakses tabel langsung lewat PostgreSQL. Migrasi mengaktifkan RLS dan mencabut akses tabel PapaStore dari role Data API Supabase.
 

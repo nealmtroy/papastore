@@ -3,12 +3,13 @@ import {
   arenaLayout, arenaTable, catalogLayout, gameArt, groupTitles, isArenaLayout, priceLayoutInfo, priceSectionHeight,
   type ArenaLayout, type CatalogLayout, type PriceLayout, type PriceSection,
 } from "./price-layouts";
+import type { ReceiptLayout } from "./receipt-layouts";
 
 export type PricePage = {
   kind: "prices"; game: string; slug: string; hasZone: boolean; layout: PriceLayout;
   sections: PriceSection[]; generatedAt: string; page: number; total: number;
 };
-export type ReceiptPage = { kind: "receipt"; receipt: ReturnType<typeof getReceiptData> };
+export type ReceiptPage = { kind: "receipt"; layout: ReceiptLayout; receipt: ReturnType<typeof getReceiptData> };
 export type PosterPage = PricePage | ReceiptPage;
 
 const ink = "#f6f2e9";
@@ -35,7 +36,16 @@ function loadImage(path: string) {
 export function posterDimensions(page: PosterPage) {
   if (page.kind === "prices") return priceLayoutInfo(page.layout);
   const { retailTotal, partial } = page.receipt;
+  if (page.layout !== "gold") {
+    const accountBottom = 622 + receiptFields(page.receipt).length * 66 + (partial ? 82 : 0);
+    return { width: 1117, height: accountBottom + (retailTotal !== null ? 247 : 115) };
+  }
   return { width: 1117, height: retailTotal !== null ? 1409 : partial ? 1120 : 1060 };
+}
+
+function receiptFields(order: ReceiptPage["receipt"]) {
+  const fields: [string, string | null][] = [["UID", order.target], ["Zone ID", order.zone], ["Nickname", order.nickname]];
+  return fields.filter((entry): entry is [string, string] => Boolean(entry[1]));
 }
 
 function text(ctx: CanvasRenderingContext2D, label: string, x: number, y: number, opts: {
@@ -318,55 +328,57 @@ function drawEditorial(ctx: CanvasRenderingContext2D, page: PricePage, crest: HT
 
 function drawNeonGrid(ctx: CanvasRenderingContext2D, page: PricePage, crest: HTMLImageElement) {
   const { top, header, gap, rowHeight, columns } = catalogLayout["neon-grid"];
+  const left = 64;
+  const width = 952;
+  const columnWidth = width / columns;
   const lime = "#d9ff74";
   const lilac = "#cabaff";
-  ctx.fillStyle = verticalGradient(ctx, 0, 1350, ["#241650", "#130e2b", "#141334"]);
+  const divider = "#ac94ec38";
+  ctx.fillStyle = verticalGradient(ctx, 0, 1350, ["#21143e", "#100f20", "#151226"]);
   ctx.fillRect(0, 0, 1080, 1350);
-  ctx.strokeStyle = "#c3abff16";
-  ctx.lineWidth = 1;
-  for (let x = 40; x < 1080; x += 40) {
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, 1350);
-    ctx.stroke();
-  }
-  box(ctx, 64, 55, 100, 82, "#120c22", 12);
-  ctx.drawImage(crest, 71, 62, 86, 67);
-  text(ctx, "PAPASTORE", 185, 110, { family: "Geist", size: 30, color: "#faf7ff" });
+  ctx.drawImage(crest, left, 52, 86, 67);
+  text(ctx, "PAPASTORE", 168, 97, { family: "Geist", size: 30, color: "#faf7ff" });
 
-  shape(ctx, [[64, 165], [1016, 165], [1016, 306], [964, 350], [64, 350]]);
-  ctx.fillStyle = "#bca9ff";
-  ctx.fill();
-  shape(ctx, [[891, 165], [1016, 165], [1016, 210], [975, 250], [835, 250]]);
-  ctx.fillStyle = lime;
-  ctx.fill();
-  text(ctx, "DAFTAR HARGA", 96, 226, { family: "Geist", size: 29, color: "#30235e" });
-  text(ctx, page.game, 93, 308, { family: "Geist", size: 76, color: "#120e2c", width: 870, weight: 800 });
+  box(ctx, left, 145, width, 155, "#362260", 18);
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(left, 145, width, 155, 18);
+  ctx.clip();
+  const glow = ctx.createLinearGradient(left, 0, left + width, 0);
+  glow.addColorStop(0, "#291b47");
+  glow.addColorStop(1, "#56388c");
+  ctx.fillStyle = glow;
+  ctx.fillRect(left, 145, width, 155);
+  ctx.restore();
+  box(ctx, 91, 179, 5, 86, lime, 2);
+  text(ctx, "DAFTAR HARGA", 113, 197, { family: "Geist", size: 25, color: lilac, weight: 650 });
+  text(ctx, page.game, 110, 269, { family: "Geist", size: 70, color: "#fcf8ff", width: 870, weight: 800 });
 
-  const cardWidth = 466;
   let y = top;
   for (const section of page.sections) {
-    text(ctx, groupTitles[section.group].toUpperCase(), 64, y + 29, { family: "Geist", size: 25, color: lilac });
-    y += header;
+    const height = priceSectionHeight("neon-grid", section.rows.length);
+    box(ctx, left, y, width, height, "#211937", 16);
+    text(ctx, groupTitles[section.group].toUpperCase(), left + 28, y + 33, { family: "Geist", size: 25, color: lilac });
+    ctx.fillStyle = divider;
+    ctx.fillRect(left + 28, y + header, width - 56, 1);
     for (const [index, row] of section.rows.entries()) {
-      const x = 64 + (index % columns) * 486;
-      const rowTop = y + Math.floor(index / columns) * rowHeight;
-      const full = index % columns === 0 && index === section.rows.length - 1;
-      const width = full ? 952 : cardWidth;
-      box(ctx, x, rowTop, width, rowHeight - 8, "#7454ad", 15);
-      box(ctx, x + 2, rowTop + 2, width - 4, rowHeight - 12, "#251b45", 13);
-      if (full) {
-        box(ctx, x + 22, rowTop + 24, 4, 30, lime, 2);
-        text(ctx, row.name, x + 38, rowTop + 50, { family: "Geist", size: 30, width: 615, color: "#f5eeff", weight: 620 });
-        text(ctx, formatRp(row.amount), x + width - 23, rowTop + 52, { family: "Geist", size: 38, color: lime, width: 250, align: "right" });
-      } else {
-        text(ctx, row.name, x + 24, rowTop + 29, { family: "Geist", size: 25, width: 421, color: "#f5eeff", weight: 580 });
-        text(ctx, formatRp(row.amount), x + 24, rowTop + 64, { family: "Geist", size: 37, color: lime, width: 414 });
-      }
+      const column = index % columns;
+      const x = left + column * columnWidth;
+      const rowTop = y + header + Math.floor(index / columns) * rowHeight;
+      ctx.fillStyle = divider;
+      if (column > 0) ctx.fillRect(x, rowTop + 14, 1, rowHeight - 28);
+      else if (index > 0) ctx.fillRect(left + 28, rowTop, width - 56, 1);
+
+      text(ctx, row.name, x + 28, rowTop + 34, {
+        family: "Geist", size: 30, width: columnWidth - 56, color: "#f5eeff", weight: 580,
+      });
+      text(ctx, formatRp(row.amount), x + 28, rowTop + 74, {
+        family: "Geist", size: 40, width: columnWidth - 56, color: lime,
+      });
     }
-    y += Math.ceil(section.rows.length / columns) * rowHeight + gap;
+    y += height + gap;
   }
-  catalogFooter(ctx, page, 1281, lilac);
+  catalogFooter(ctx, page, 1281, "#bcb0d0");
 }
 
 function drawBlueStory(ctx: CanvasRenderingContext2D, page: PricePage, crest: HTMLImageElement, mascot: HTMLImageElement) {
@@ -498,12 +510,11 @@ function drawReceipt(ctx: CanvasRenderingContext2D, page: ReceiptPage, crest: HT
   write(order.variant + " × " + order.quantity, left, 653, { size: 36, width: 860, weight: 600, color: paperMuted });
   rule(688);
 
-  const fields = [["UID", order.target], ["Zone ID", order.zone], ["Nickname", order.nickname]] as const;
-  for (const [index, [label, value]] of fields.filter(([, value]) => Boolean(value)).entries()) {
+  for (const [index, [label, value]] of receiptFields(order).entries()) {
     const y = 758 + index * 72;
     if (index) rule(y - 46);
     write(label, left, y, { size: 30, color: paperMuted, weight: 520 });
-    write(value!, right, y, { size: 37, width: 685, align: "right", weight: 660 });
+    write(value, right, y, { size: 37, width: 685, align: "right", weight: 660 });
   }
 
   if (order.partial) {
@@ -535,6 +546,85 @@ function drawReceipt(ctx: CanvasRenderingContext2D, page: ReceiptPage, crest: HT
   ctx.restore();
 }
 
+function drawStudioReceipt(ctx: CanvasRenderingContext2D, page: ReceiptPage, crest: HTMLImageElement) {
+  const { receipt: order, layout } = page;
+  const { width, height } = ctx.canvas;
+  const dark = layout === "midnight";
+  const colors = dark ? {
+    background: "#0d1426", paper: "#111e36", panel: "#1b2f4d", ink: "#f2f7ff", muted: "#bacbe3",
+    rule: "#44617e", accent: "#77e2ed", total: "#213e58",
+  } : {
+    background: "#e8ece9", paper: "#ffffff", panel: "#f0f4f2", ink: "#172623", muted: "#425a52",
+    rule: "#bfcec7", accent: "#1e6050", total: "#deeee7",
+  };
+  const left = 94;
+  const right = width - left;
+  const bodyWidth = right - left;
+  const write = (label: string, x: number, y: number, options: Parameters<typeof text>[4] = {}) =>
+    text(ctx, label, x, y, { family: "Geist", color: colors.ink, ...options });
+  const rule = (y: number) => {
+    ctx.fillStyle = colors.rule;
+    ctx.fillRect(left, y, bodyWidth, 2);
+  };
+
+  ctx.fillStyle = colors.background;
+  ctx.fillRect(0, 0, width, height);
+  box(ctx, 45, 45, width - 90, height - 90, colors.paper, dark ? 35 : 14);
+  if (dark) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(45, 45, width - 90, 280, [35, 35, 0, 0]);
+    ctx.clip();
+    const glow = ctx.createLinearGradient(left, 0, right, 0);
+    glow.addColorStop(0, "#172d49");
+    glow.addColorStop(1, "#224969");
+    ctx.fillStyle = glow;
+    ctx.fillRect(45, 45, width - 90, 280);
+    ctx.restore();
+  }
+  ctx.drawImage(crest, left, 92, 83, 65);
+  write("PAPASTORE", left + 106, 136, { size: 29, weight: 760 });
+
+  const status = order.partial ? "Berhasil sebagian" : "Berhasil";
+  const badgeWidth = order.partial ? 287 : 176;
+  const badgeInk = order.partial ? (dark ? "#ffe1a9" : "#673e0e") : (dark ? "#b4f7e5" : "#165641");
+  const badgeFill = order.partial ? (dark ? "#63471e" : "#ffedce") : (dark ? "#1b4947" : "#d8f2e6");
+  box(ctx, right - badgeWidth, 101, badgeWidth, 52, badgeFill, 26);
+  write(status, right - badgeWidth / 2, 135, { size: 25, color: badgeInk, align: "center" });
+
+  write("Bukti top-up", left, 286, { size: 79, weight: 790 });
+  if (!dark) rule(320);
+  write("Nomor invoice", left, 373, { size: 27, weight: 540, color: colors.muted });
+  write("Waktu transaksi", right, 373, { size: 27, weight: 540, color: colors.muted, align: "right" });
+  write(order.invoice, left, 420, { size: 36, width: 490 });
+  write(formatWib(order.completedAt), right, 420, { size: 32, width: 390, align: "right" });
+
+  box(ctx, left, 467, bodyWidth, 133, colors.panel, dark ? 17 : 9);
+  write(order.game, left + 25, 527, { size: 49, weight: 760, width: bodyWidth - 50 });
+  write(order.variant + " × " + order.quantity, left + 25, 574, {
+    size: 33, width: bodyWidth - 50, weight: 560, color: colors.muted,
+  });
+
+  let y = 622;
+  for (const [label, value] of receiptFields(order)) {
+    rule(y);
+    write(label, left, y + 44, { size: 30, weight: 530, color: colors.muted });
+    write(value, right, y + 44, { size: 36, width: 682, align: "right", weight: 650 });
+    y += 66;
+  }
+  if (order.partial) {
+    box(ctx, left, y + 12, bodyWidth, 64, badgeFill, 9);
+    write("Terkirim " + order.delivered + " dari " + order.quantity, left + 20, y + 54, { size: 29, color: badgeInk, width: 544 });
+    write("Gagal " + order.failed, right - 20, y + 54, { size: 29, color: badgeInk, align: "right", width: 250 });
+    y += 82;
+  }
+  if (order.retailTotal !== null) {
+    box(ctx, left, y + 36, bodyWidth, 146, colors.total, dark ? 17 : 9);
+    write("Total dibayar pelanggan", left + 26, y + 89, { size: 29, color: colors.muted, weight: 550 });
+    write(formatRp(order.retailTotal), left + 24, y + 154, { size: 63, width: bodyWidth - 48, color: colors.accent, weight: 800 });
+  }
+}
+
 export async function renderPoster(canvas: HTMLCanvasElement, page: PosterPage) {
   const { width, height } = posterDimensions(page);
   canvas.width = width;
@@ -550,7 +640,8 @@ export async function renderPoster(canvas: HTMLCanvasElement, page: PosterPage) 
   }
   const crest = await loadImage("/papastore-crest.webp");
   await document.fonts.load("700 40px Geist").catch(() => []);
-  drawReceipt(ctx, page, crest);
+  if (page.layout === "gold") drawReceipt(ctx, page, crest);
+  else drawStudioReceipt(ctx, page, crest);
 }
 
 async function canvasBlob(canvas: HTMLCanvasElement, mime: string) {

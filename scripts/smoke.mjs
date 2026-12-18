@@ -26,7 +26,7 @@ assert.match(await loginPage.text(), /papastore-demo-2026/, "Requires demo fixtu
 const dashboardRoutes = [
   ["/dashboard", "Top Up Game"],
   ["/dashboard/list-harga", "List Harga"],
-  ["/dashboard/riwayat?invoice=W24J-DEMO-0002", "Riwayat &amp; Receipt"],
+  ["/dashboard/riwayat?invoice=W24J-DEMO-0002", "Riwayat Order"],
   ["/dashboard/pengaturan", "Pengaturan"],
 ];
 for (const [path] of dashboardRoutes) {
@@ -44,6 +44,13 @@ for (const [path, title] of dashboardRoutes) {
   const html = await dashboard.text();
   assert.match(html, /Simulasi/);
   assert.match(html, new RegExp("<h1[^>]*>" + title + "</h1>"));
+}
+for (const [filter, invoice] of [
+  ["success", "W24J-DEMO-0001"], ["partial", "W24J-DEMO-0002"], ["cancelled", "W24J-DEMO-0003"],
+]) {
+  const { result } = await api("orders?filter=" + filter);
+  assert.deepEqual(result.items.map((order) => order.invoice), [invoice]);
+  assert.equal(result.hasMore, false);
 }
 await api("logout", { status: 403, body: {}, origin: "https://example.com" });
 const passwordChange = {

@@ -1,7 +1,8 @@
 import "server-only";
 import { AppError } from "../errors";
 import { minorUnits } from "../domain";
-import type { Checkout, Game, Inquiry, Order, Page, Product, Variant, Wallet } from "../models";
+import type { Checkout, Game, Inquiry, Order, OrderHistoryPage, Page, Product, Variant, Wallet } from "../models";
+import { orderStatus, scanOrderHistory, type OrderFilter } from "../order-history";
 import { normalizeRegion, variantRegion } from "../regions";
 import { isDemo } from "./config";
 import { demoRequest } from "./demo";
@@ -171,9 +172,11 @@ function mapOrder(data: Json, includePayment = true): Order {
   if (!str(data.invoice_number) || !str(data.status)) {
     throw new AppError(502, "UPSTREAM_FORMAT", "Status order Warung24jam belum dapat dibaca.");
   }
+  const payment = data.payment_details == null ? {} : obj(data.payment_details);
   return {
     invoice: str(data.invoice_number), reference: optional(data.external_ref_id),
-    status: str(data.status), game: str(data.product_name), variant: str(data.variant_name),
+    status: orderStatus(str(data.status), str(payment.payment_status), str(data.failure_reason)),
+    game: str(data.product_name), variant: str(data.variant_name),
     target: str(data.target_id), zone: optional(data.target_zone_id), nickname: optional(data.target_nickname),
     quantity: number(data.quantity, 1), modal: money(data.final_amount), partial: data.is_partial === true,
     delivered: typeof data.successful_quantity === "number" ? data.successful_quantity : null,
@@ -239,9 +242,16 @@ export async function getInquiry(slug: string, target: string, zone: string | nu
   throw new AppError(502, "UPSTREAM_FORMAT", "Hasil pengecekan akun tidak dapat dibaca.");
 }
 
-export async function listOrders(page: number): Promise<Page<Order>> {
-  const data = await request("/orders", { query: { category_type: "GAME", page, limit: 20 } });
-  return { items: rows(data.items).map((item) => mapOrder(item, false)), page, hasMore: data.has_more === true };
+export async function listOrders(page: number, filter: OrderFilter, cursor: number): Promise<OrderHistoryPage> {
+  async function load(upstreamPage: number, limit: number) {
+    const query: Record<string, string | number> = { category_type: "GAME", page: upstreamPage, limit };
+    if (filter === "success" || filter === "partial") query.status = "SUCCESS";
+    const data = await request("/orders", { query });
+    return { items: rows(data.items).map((item) => mapOrder(item, false)), hasMore: data.has_more === true };
+  }
+  if (filter === "all") return { page, ...await load(page, 20) };
+  const result = await scanOrderHistory(load, filter, cursor);
+  return { page, hasMore: result.nextCursor !== null, ...result };
 }
 
 export async function getOrder(identifier: string): Promise<Order> {

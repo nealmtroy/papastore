@@ -13,7 +13,7 @@ import type { Wallet } from "@/lib/models";
 const tabs = [
   { id: "topup", href: topupPath, name: "Top Up" },
   { id: "prices", href: pricingPath, name: "List Harga" },
-  { id: "orders", href: ordersPath, name: "Riwayat & Receipt" },
+  { id: "orders", href: ordersPath, name: "Riwayat Order" },
 ] as const;
 
 const WalletRefresh = createContext<() => void>(() => {});

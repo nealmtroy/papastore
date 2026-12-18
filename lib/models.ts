@@ -68,6 +68,8 @@ export type Order = {
   qris?: QrisPayment | null;
 };
 
+export type OrderHistoryPage = Page<Order> & { nextCursor?: number | null };
+
 export type Inquiry = {
   status: "verified" | "unavailable"; nickname: string | null; note: string | null; countryOrigin: string | null;
 };

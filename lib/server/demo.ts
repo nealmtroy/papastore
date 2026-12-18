@@ -73,6 +73,12 @@ if (!seed) {
     ...seed, invoice_number: "W24J-DEMO-0002", external_ref_id: "demo-partial",
     quantity: 2, is_partial: true, successful_quantity: 1, failed_quantity: 1,
   });
+  state.orders.set("demo-cancelled", {
+    ...seed, invoice_number: "W24J-DEMO-0003", external_ref_id: "demo-cancelled", status: "FAILED",
+    paid_at: null, completed_at: null, successful_quantity: null, failed_quantity: null,
+    failure_reason: "Transaksi dibatalkan atas permintaan pembeli",
+    payment_method: "QRIS", payment_details: { payment_status: "CANCELED" },
+  });
 }
 
 export async function demoRequest(path: string, options: { body?: object; key?: string; query?: Record<string, string | number> }) {
@@ -131,8 +137,10 @@ export async function demoRequest(path: string, options: { body?: object; key?: 
   }
   if (path === "/orders") {
     const page = Number(options.query?.page ?? 1);
-    const items = Array.from(state.orders.values()).reverse();
-    return { items: items.slice((page - 1) * 20, page * 20), has_more: page * 20 < items.length };
+    const limit = Number(options.query?.limit ?? 20);
+    const status = options.query?.status;
+    const items = Array.from(state.orders.values()).filter((order) => !status || order.status === status).reverse();
+    return { items: items.slice((page - 1) * limit, page * limit), has_more: page * limit < items.length };
   }
   if (path.startsWith("/orders/")) {
     const id = decodeURIComponent(path.split("/").at(-1)!);

@@ -6,7 +6,7 @@ export const priceLayouts = [
   { id: "arena-grid", name: "Arena 2 Kolom", width: 1024, height: 1536, description: "Dua nominal per baris" },
   { id: "arena-sections", name: "Arena Kategori", width: 1024, height: 1536, description: "Panel padat per jenis nominal" },
   { id: "editorial", name: "Editorial", width: 1080, height: 1350, description: "Katalog krem bergaya cetak" },
-  { id: "neon-grid", name: "Neon Grid", width: 1080, height: 1350, description: "Kartu harga ungu dan lime" },
+  { id: "neon-grid", name: "Neon Grid", width: 1080, height: 1350, description: "Grid dua kolom per kategori" },
   { id: "story-blue", name: "Blue Story", width: 1080, height: 1920, description: "Poster biru 9:16 untuk Story" },
 ] as const;
 
@@ -31,7 +31,7 @@ export const arenaLayout = {
 export const arenaTable = { top: 483, bottom: 1227, header: 52, padding: 16, gap: 14 } as const;
 export const catalogLayout = {
   editorial: { columns: 1, top: 375, bottom: 1213, header: 49, padding: 0, gap: 20, rowHeight: 48 },
-  "neon-grid": { columns: 2, top: 389, bottom: 1213, header: 49, padding: 0, gap: 24, rowHeight: 87 },
+  "neon-grid": { columns: 2, top: 330, bottom: 1213, header: 50, padding: 0, gap: 20, rowHeight: 94 },
   "story-blue": { columns: 1, top: 652, bottom: 1713, header: 53, padding: 0, gap: 23, rowHeight: 62 },
 } as const;
 

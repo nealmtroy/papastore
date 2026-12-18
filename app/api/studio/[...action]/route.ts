@@ -3,6 +3,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { AppError } from "@/lib/errors";
 import { minorUnits } from "@/lib/domain";
 import type { Pricing } from "@/lib/models";
+import { orderFilter } from "@/lib/order-history";
 import { isOrderIdentifier } from "@/lib/studio-routes";
 import { changePassword, isSignedIn, signIn, signOut } from "@/lib/server/auth";
 import { MAX_PASSWORD_LENGTH } from "@/lib/password";
@@ -124,7 +125,12 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
     if (route === "product" && key) return json(await getProduct(value(key, slugPattern)));
     if (route === "wallet" && !key) return json(await getWallet());
     if (route === "pricing" && key) return json(await getPricing(value(key, slugPattern)));
-    if (route === "orders" && !key) return json(await listOrders(page()));
+    if (route === "orders" && !key) {
+      const filter = orderFilter(query.get("filter"));
+      if (!filter) throw invalid("Filter order tidak valid.");
+      const cursor = integer(Number(query.get("cursor") ?? "0"), 0, Number.MAX_SAFE_INTEGER);
+      return json(await listOrders(page(), filter, cursor));
+    }
     if (route === "orders" && key && key !== "." && key !== "..") {
       if (!isOrderIdentifier(key)) throw invalid("Nomor invoice atau referensi tidak valid.");
       return json(await getOrder(key));
